@@ -77,6 +77,11 @@ const enrichTransactionHistory = async () => {
     }))
 }
 
+const handleTransactionChanged = async () => {
+    await fetchTransaksi()
+    await enrichTransactionHistory()
+}
+
 const formatCurrency = (value: number | string) => {
     const amount = Number(value || 0)
     return new Intl.NumberFormat('id-ID', {
@@ -403,7 +408,7 @@ onMounted(async () => {
                                                 {{ getTransactionObatSummary(item) }}
                                             </p>
                                         </div>
-                                        <TransactionPaymentActions :order="item" @changed="fetchTransaksi" />
+                                        <TransactionPaymentActions :order="item" @changed="handleTransactionChanged" />
                                     </div>
 
                                     <div v-if="hiddenTransactionCount > 0"
@@ -490,7 +495,7 @@ onMounted(async () => {
                                 {{ getTransactionObatSummary(item) }}
                             </p>
                         </div>
-                        <TransactionPaymentActions :order="item" @changed="fetchTransaksi" />
+                        <TransactionPaymentActions :order="item" @changed="handleTransactionChanged" />
                     </div>
                 </div>
             </div>
