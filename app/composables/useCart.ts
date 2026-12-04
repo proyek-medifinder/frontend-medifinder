@@ -55,9 +55,12 @@ export const useCart = () => {
 
             return { success: true }
 
-        } catch (err) {
+        } catch (err: any) {
             console.error("❌ add cart:", err)
-            return { error: true }
+            const message = err?.data?.error
+            return { error: true, message: message === 'tidak bisa campur apotek berbeda'
+                ? 'Keranjang hanya dapat berisi obat dari satu apotek. Hapus obat di keranjang terlebih dahulu untuk memilih apotek lain.'
+                : message || 'Obat belum berhasil ditambahkan. Silakan coba lagi.' }
         }
     }
 

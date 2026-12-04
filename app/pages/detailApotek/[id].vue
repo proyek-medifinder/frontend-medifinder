@@ -175,14 +175,15 @@ const stockSummary = computed(() => {
     }
 })
 
-const handleAddToCart = (obat: any) => {
+const handleAddToCart = async (obat: any) => {
     if (!user.value) {
         selectedObat.value = obat
         showLoginDialog.value = true
         return
     }
 
-    addToCart(obat)
+    const result = await addToCart(obat)
+    if (result?.error) window.alert(result.message)
 }
 
 const goLogin = () => {

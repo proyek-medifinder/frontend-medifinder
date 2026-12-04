@@ -17,6 +17,7 @@ const isActive = (path: string) => route.path === path
 const { cart, fetchCart, removeItem, checkout } = useCart()
 
 const cartItems = computed(() => cart.value?.items || [])
+const cartPharmacy = computed(() => cartItems.value[0]?.nama_apotek || '')
 
 const loadingCheckout = ref(false)
 const userAvatar = computed(() => user.value?.picture || '')
@@ -171,8 +172,12 @@ watch(user, (val) => {
                                     Keranjang masih kosong
                                 </div>
 
+                                <div v-if="cartItems.length && cartPharmacy" class="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                                    <span class="block text-slate-500 dark:text-slate-400">Apotek penyedia</span>
+                                    <span class="font-semibold">{{ cartPharmacy }}</span>
+                                </div>
                                 <!-- ITEMS -->
-                                <div v-else class="space-y-3 max-h-60 overflow-y-auto pr-1">
+                                <div v-if="cartItems.length" class="space-y-3 max-h-60 overflow-y-auto pr-1">
                                     <div v-for="item in cartItems" :key="item.item_id"
                                         class="flex justify-between items-center text-sm border-b border-slate-100 dark:border-slate-800 pb-2">
 
@@ -343,8 +348,12 @@ watch(user, (val) => {
                                     Keranjang masih kosong
                                 </div>
 
+                                <div v-if="cartItems.length && cartPharmacy" class="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                                    <span class="block text-slate-500 dark:text-slate-400">Apotek penyedia</span>
+                                    <span class="font-semibold">{{ cartPharmacy }}</span>
+                                </div>
                                 <!-- ITEMS -->
-                                <div v-else class="space-y-3">
+                                <div v-if="cartItems.length" class="space-y-3">
                                     <div v-for="item in cartItems" :key="item.item_id"
                                         class="flex justify-between items-center text-sm border-b border-slate-200 dark:border-slate-700 pb-2">
 
