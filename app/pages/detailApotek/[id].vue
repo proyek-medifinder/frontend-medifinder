@@ -12,6 +12,8 @@ const { addToCart } = useCart()
 const { user } = useAuth()
 
 const showLoginDialog = ref(false)
+const cartErrorDialog = ref<HTMLDialogElement | null>(null)
+const cartErrorMessage = ref('')
 const selectedObat = ref<any>(null)
 
 const fetchDetail = async () => {
@@ -183,7 +185,10 @@ const handleAddToCart = async (obat: any) => {
     }
 
     const result = await addToCart(obat)
-    if (result?.error) window.alert(result.message)
+    if (result?.error) {
+        cartErrorMessage.value = result.message || 'Obat belum berhasil ditambahkan. Silakan coba lagi.'
+        cartErrorDialog.value?.showModal()
+    }
 }
 
 const goLogin = () => {
@@ -206,6 +211,21 @@ useHead({
 
 <template>
     <AppLoadingOverlay v-if="loading" label="Memuat detail apotek..." />
+
+    <dialog ref="cartErrorDialog" aria-labelledby="cart-error-title" aria-describedby="cart-error-description"
+        class="m-auto w-[calc(100%-2rem)] max-w-md rounded-[28px] border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/65 backdrop:backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+        <div class="p-6 sm:p-7">
+            <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
+                <Icon icon="solar:cart-large-4-bold-duotone" class="h-7 w-7" />
+            </div>
+            <h2 id="cart-error-title" class="mt-5 text-xl font-semibold">Obat belum ditambahkan</h2>
+            <p id="cart-error-description" class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ cartErrorMessage }}</p>
+            <button type="button" autofocus @click="cartErrorDialog?.close()"
+                class="mt-6 w-full rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500">
+                Mengerti
+            </button>
+        </div>
+    </dialog>
 
     <div v-if="showLoginDialog" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm px-4">
         <div class="w-full max-w-md rounded-[28px] bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 text-center shadow-2xl">
