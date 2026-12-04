@@ -1,6 +1,10 @@
 <script setup lang="ts">
 const initialLoading = ref(true)
-onMounted(() => { initialLoading.value = false })
+let loadingTimer: ReturnType<typeof setTimeout> | undefined
+onMounted(() => {
+  loadingTimer = setTimeout(() => { initialLoading.value = false }, 900)
+})
+onUnmounted(() => { clearTimeout(loadingTimer) })
 </script>
 
 <template>
