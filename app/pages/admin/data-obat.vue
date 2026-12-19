@@ -28,6 +28,9 @@ const importing = ref(false)
 const importInput = ref<HTMLInputElement | null>(null)
 const showImportGuide = ref(false)
 const importProgress = ref('')
+const currentPage = ref(1)
+const pageSize = ref(10)
+const pageSizeOptions = [10, 25, 50]
 
 const form = reactive({
     nama: '',
@@ -58,6 +61,22 @@ const stokRendah = computed(() =>
 const stokKritis = computed(() =>
     medicines.value.filter(i => i.stok <= 10).length
 )
+
+const totalPages = computed(() => Math.max(1, Math.ceil(medicines.value.length / pageSize.value)))
+const paginatedMedicines = computed(() => {
+    const start = (currentPage.value - 1) * pageSize.value
+    return medicines.value.slice(start, start + pageSize.value)
+})
+const pageStart = computed(() => medicines.value.length ? (currentPage.value - 1) * pageSize.value + 1 : 0)
+const pageEnd = computed(() => Math.min(currentPage.value * pageSize.value, medicines.value.length))
+
+watch([() => medicines.value.length, pageSize], () => {
+    if (currentPage.value > totalPages.value) currentPage.value = totalPages.value
+})
+
+const goToPage = (page: number) => {
+    currentPage.value = Math.min(Math.max(page, 1), totalPages.value)
+}
 
 /* =======================
    ACTIONS
@@ -311,7 +330,7 @@ const exportToExcel = () => {
                             </td>
                         </tr>
 
-                        <tr v-else v-for="item in medicines" :key="item.id" class="border-t border-slate-100 hover:bg-slate-50/50 transition">
+                        <tr v-else v-for="item in paginatedMedicines" :key="item.id" class="border-t border-slate-100 hover:bg-slate-50/50 transition">
                             <td class="px-4 py-3">
                                 <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200/70 overflow-hidden flex items-center justify-center">
                                     <img v-if="item.image_url" :src="item.image_url" :alt="item.nama" class="w-full h-full object-cover" />
@@ -354,6 +373,29 @@ const exportToExcel = () => {
                         </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <div v-if="medicines.length" class="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-2">
+                    <span>Tampilkan</span>
+                    <select v-model.number="pageSize" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option v-for="size in pageSizeOptions" :key="size" :value="size">{{ size }}</option>
+                    </select>
+                    <span>data per halaman</span>
+                    <span class="hidden text-slate-400 sm:inline">• {{ pageStart }}–{{ pageEnd }} dari {{ medicines.length }}</span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button @click="goToPage(currentPage - 1)" :disabled="currentPage === 1"
+                        class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        Sebelumnya
+                    </button>
+                    <span class="min-w-[88px] text-center text-xs text-slate-500">Halaman {{ currentPage }} / {{ totalPages }}</span>
+                    <button @click="goToPage(currentPage + 1)" :disabled="currentPage === totalPages"
+                        class="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        Berikutnya
+                    </button>
+                </div>
             </div>
         </section>
     </div>
