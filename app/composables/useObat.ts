@@ -38,7 +38,7 @@ export const useObat = () => {
     }
 
     // 🔥 CREATE (bisa kirim JSON atau FormData berisi file image)
-    const createObat = async (payload: any) => {
+    const createObat = async (payload: any, refresh = true) => {
         await $fetch(`${config.public.apiBase}/admin/obat`, {
             method: "POST",
             headers: {
@@ -47,7 +47,7 @@ export const useObat = () => {
             body: payload
         })
 
-        fetchObat()
+        if (refresh) await fetchObat()
     }
 
     // 🔥 UPDATE (bisa kirim JSON atau FormData)

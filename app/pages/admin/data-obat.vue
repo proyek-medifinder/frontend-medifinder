@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import * as XLSX from 'xlsx'
 definePageMeta({
     layout: 'admin',
     middleware: 'admin'
@@ -23,6 +24,10 @@ const selectedId = ref<string | null>(null)
 const selectedFile = ref<File | null>(null)
 const previewUrl = ref<string | null>(null)
 const submitting = ref(false)
+const importing = ref(false)
+const importInput = ref<HTMLInputElement | null>(null)
+const showImportGuide = ref(false)
+const importProgress = ref('')
 
 const form = reactive({
     nama: '',
@@ -155,6 +160,91 @@ const confirmDelete = async () => {
     await deleteObat(deleteId.value)
     showDeleteModal.value = false
 }
+
+const normalizeHeader = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[ _-]+/g, '')
+
+const importFromExcel = async (event: Event) => {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+
+    const validExtension = /\.(xlsx|xls)$/i.test(file.name)
+    if (!validExtension) {
+        alert('Pilih file Excel dengan format .xlsx atau .xls.')
+        return
+    }
+
+    try {
+        importing.value = true
+        importProgress.value = 'Membaca file Excel...'
+        const buffer = await file.arrayBuffer()
+        const workbook = XLSX.read(buffer, { type: 'array' })
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' })
+
+        if (!rows.length) throw new Error('File Excel tidak memiliki data.')
+        const first = rows[0]
+        const headers = Object.keys(first).map(normalizeHeader)
+        if (!headers.includes('nama') || !headers.includes('harga') || !headers.includes('stok')) {
+            throw new Error('Kolom wajib belum lengkap. Gunakan: nama, harga, stok. Kolom deskripsi bersifat opsional.')
+        }
+
+        const medicinesToImport = rows.map((row, index) => {
+            const values = Object.fromEntries(Object.entries(row).map(([key, value]) => [normalizeHeader(key), value]))
+            const nama = String(values.nama ?? '').trim()
+            const harga = Number(values.harga)
+            const stok = Number(values.stok)
+            if (!nama || !Number.isFinite(harga) || harga < 0 || !Number.isInteger(stok) || stok < 0) {
+                throw new Error(`Data baris ${index + 2} tidak valid. Pastikan nama terisi, harga angka, dan stok bilangan bulat.`)
+            }
+            return { nama, harga, stok, deskripsi: String(values.deskripsi ?? '').trim() || null }
+        })
+
+        let success = 0
+        for (const medicine of medicinesToImport) {
+            importProgress.value = `Mengimpor ${success + 1} dari ${medicinesToImport.length} obat...`
+            await createObat(medicine, false)
+            success++
+        }
+        await fetchObat()
+        alert(`${success} obat berhasil diimpor.`)
+    } catch (error: any) {
+        alert(error?.data?.error || error?.message || 'File Excel gagal diimpor.')
+    } finally {
+        importing.value = false
+        importProgress.value = ''
+    }
+}
+
+const downloadImportTemplate = () => {
+    const worksheet = XLSX.utils.json_to_sheet([
+        { nama: 'Paracetamol 500 mg', harga: 5000, stok: 20, deskripsi: 'Obat penurun demam' }
+    ])
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Obat')
+    XLSX.writeFile(workbook, 'template-import-obat.xlsx')
+}
+
+const exportToExcel = () => {
+    if (!medicines.value.length) {
+        alert('Belum ada data obat untuk diekspor.')
+        return
+    }
+
+    const rows = medicines.value.map((item: any) => ({
+        nama: item.nama || '',
+        harga: item.harga ?? 0,
+        stok: item.stok ?? 0,
+        deskripsi: item.deskripsi || '',
+        foto: item.image_url || ''
+    }))
+    const worksheet = XLSX.utils.json_to_sheet(rows)
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Obat')
+    const date = new Date().toISOString().slice(0, 10)
+    XLSX.writeFile(workbook, `data-obat-${date}.xlsx`)
+}
 </script>
 
 <template>
@@ -180,10 +270,21 @@ const confirmDelete = async () => {
                     Daftar Obat
                 </h3>
 
+                <div class="flex flex-wrap justify-end gap-2">
+                <button @click="exportToExcel" class="border border-sky-200 bg-sky-50 text-sky-700 px-4 py-2 rounded-xl font-medium hover:bg-sky-100 transition flex items-center gap-1.5">
+                    <span>⇩</span> Export Excel
+                </button>
+                <button @click="showImportGuide = true" class="border border-emerald-200 bg-emerald-50 text-emerald-700 px-4 py-2 rounded-xl font-medium hover:bg-emerald-100 transition flex items-center gap-1.5">
+                    <span>⇧</span> Import Excel
+                </button>
                 <button @click="openCreate" class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-medium hover:bg-emerald-700 transition flex items-center gap-1.5 shadow-sm">
                     <span class="text-lg leading-none">+</span> Tambah Obat
                 </button>
+                </div>
             </div>
+
+            <input ref="importInput" type="file" accept=".xlsx,.xls" class="hidden" @change="importFromExcel" />
+            <div v-if="importing" class="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ importProgress }}</div>
 
             <div class="mt-5 overflow-x-auto">
                 <table class="min-w-full text-sm">
@@ -255,6 +356,28 @@ const confirmDelete = async () => {
                 </table>
             </div>
         </section>
+    </div>
+
+    <div v-if="showImportGuide" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-900">Import obat dari Excel</h2>
+                    <p class="mt-1 text-sm text-slate-500">Satu baris untuk satu obat. Data akan masuk ke apotek yang sedang login.</p>
+                </div>
+                <button @click="showImportGuide = false" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="mt-5 rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
+                <p class="font-semibold">Kolom yang diperlukan</p>
+                <p class="mt-2"><b>Wajib:</b> <code>nama</code>, <code>harga</code>, <code>stok</code></p>
+                <p class="mt-1"><b>Opsional:</b> <code>deskripsi</code></p>
+                <p class="mt-3 text-xs text-slate-500">Harga harus berupa angka rupiah, stok harus bilangan bulat, dan baris pertama harus berisi nama kolom.</p>
+            </div>
+            <div class="mt-5 flex flex-wrap justify-end gap-2">
+                <button @click="downloadImportTemplate" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Unduh template</button>
+                <button @click="showImportGuide = false; importInput?.click()" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Pilih file Excel</button>
+            </div>
+        </div>
     </div>
 
     <!-- MODAL CREATE / EDIT -->
